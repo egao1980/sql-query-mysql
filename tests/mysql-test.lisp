@@ -33,9 +33,21 @@
   (let ((sql (%sql (insert-into :t (columns :a :b) (sql-values 1 2)
                                 (on-duplicate-key-update (list :b (inserted :b))
                                                          (:= :a 9))))))
-    (ok (search "INSERT INTO `t` (`a`, `b`) VALUES (1, 2) ON DUPLICATE KEY UPDATE `b` = VALUES(`b`), `a` = 9"
+    (ok (search "INSERT INTO `t` (`a`, `b`) VALUES (1, 2) AS `new`(`new_a`, `new_b`) ON DUPLICATE KEY UPDATE `b` = `new`.`new_b`, `a` = 9"
                 sql)
         sql)))
+
+(deftest on-duplicate-key-update-mariadb-and-select
+  ;; MariaDB has no row alias; MySQL refuses one on INSERT … SELECT
+  (let ((upsert (insert-into :t (columns :a :b) (sql-values 1 2)
+                             (on-duplicate-key-update (list :b (inserted :b))))))
+    (ok (search "VALUES (1, 2) ON DUPLICATE KEY UPDATE `b` = VALUES(`b`)"
+                (%sql upsert (make-mariadb-dialect)))))
+  (let ((sql (%sql (insert-into :t (columns :a :b)
+                                (select (columns :x :y) (from :s))
+                                (on-duplicate-key-update (list :b (inserted :b)))))))
+    (ok (search "ON DUPLICATE KEY UPDATE `b` = VALUES(`b`)" sql) sql)
+    (ok (not (search " AS `new`" sql)) sql)))
 
 (deftest insert-ignore-and-replace
   (ok (search "INSERT IGNORE INTO `t`" (%sql (insert-into :t (insert-ignore) (columns :a) (sql-values 1)))))
@@ -74,8 +86,9 @@
 
 (deftest live-roundtrip
   (with-live (c)
-    (let ((d (make-mysql-dialect)))
-      (ok (eq (class-of (dialect-for-connection c)) (find-class 'mysql-dialect)))
+    (let ((d (dialect-for-connection c)))
+      ;; mariadb-dialect on MariaDB (sql-backend-mysql 0.2.0), mysql-dialect on MySQL
+      (ok (typep d 'mysql-dialect))
       (execute-query c (drop-table :sqm_users :if-exists t) :dialect d)
       (execute-query c (create-table :sqm_users
                          (column :id :type :integer :primary-key t :autoincrement t)
