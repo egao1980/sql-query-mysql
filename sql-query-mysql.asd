@@ -1,7 +1,7 @@
 (defsystem "sql-query-mysql"
   :version "0.2.0"
   :description "sql-query dialect backend — MySQL / MariaDB"
-  :author "egao1980"
+  :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ((:version "sql-query" "0.3.0") (:version "encoding-protocol" "0.3.0"))
   :serial t
