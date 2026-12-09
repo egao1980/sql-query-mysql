@@ -33,7 +33,7 @@
   (let ((sql (%sql (insert-into :t (columns :a :b) (sql-values 1 2)
                                 (on-duplicate-key-update (list :b (inserted :b))
                                                          (:= :a 9))))))
-    (ok (search "INSERT INTO `t` (`a`, `b`) VALUES (1, 2) AS `new` ON DUPLICATE KEY UPDATE `b` = `new`.`b`, `a` = 9"
+    (ok (search "INSERT INTO `t` (`a`, `b`) VALUES (1, 2) AS `new`(`new_a`, `new_b`) ON DUPLICATE KEY UPDATE `b` = `new`.`new_b`, `a` = 9"
                 sql)
         sql)))
 

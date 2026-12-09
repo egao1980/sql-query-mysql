@@ -64,7 +64,7 @@ has ON DUPLICATE KEY UPDATE.")
   (cond (*row-alias-in-scope*
          (emit-ident dialect *row-alias-in-scope* stream)
          (write-char #\. stream)
-         (emit-ident dialect (inserted-value-column node) stream))
+         (emit-ident dialect (%alias-column (inserted-value-column node)) stream))
         (t
          (write-string "VALUES(" stream)
          (emit-ident dialect (inserted-value-column node) stream)
@@ -78,35 +78,36 @@ has ON DUPLICATE KEY UPDATE.")
            (emit-sql dialect (binary-op-right a) stream ctx)
            (when rest (write-string ", " stream))))
 
+(defun %alias-column (column)
+  "Column name inside the row alias: <alias>_<col>, so a bare column in the
+UPDATE list still means the table's column (equal names are ambiguous, MySQL 1052)."
+  (format nil "~a_~a" *row-alias-in-scope*
+          (sql-query::ident-string (if (typep column 'column-ref)
+                                       (column-ref-name column)
+                                       column))))
+
 (defmethod emit-insert-extras ((dialect mysql-dialect) stmt stream ctx)
   (let ((odku (find-if (lambda (c) (typep c 'on-duplicate-key-update-clause))
-                       (statement-clauses stmt))))
+                       (statement-clauses stmt)))
+        (cols (%row-alias-columns dialect stmt)))
     (when odku
-      (if (%row-alias-p dialect stmt)
+      (if cols
           (let ((*row-alias-in-scope* *insert-row-alias*))
             (write-string " AS " stream)
             (emit-ident dialect *row-alias-in-scope* stream)
+            (write-char #\( stream)
+            (loop for (c . rest) on cols
+                  do (emit-ident dialect (%alias-column c) stream)
+                     (when rest (write-string ", " stream)))
+            (write-char #\) stream)
             (emit-sql dialect odku stream ctx))
           (emit-sql dialect odku stream ctx)))))
 
-(defun %row-alias-p (dialect stmt)
-  "Row alias: MySQL (not MariaDB), INSERT … VALUES only (MySQL refuses it on INSERT … SELECT)."
-  (and (not (typep dialect 'mariadb-dialect))
-       (find-if (lambda (c) (typep c 'sql-query::values-clause))
-                (statement-clauses stmt))))
-
-(defmethod emit-sql ((dialect mysql-dialect) (node sql-extension) stream ctx)
-  "Fallback: other dialects' extension nodes are refused cleanly."
-  (declare (ignore stream ctx))
-  (%unsupported dialect (class-name (class-of node))
-                (format nil "MySQL does not support ~s" (class-name (class-of node)))))
-
-(defun register-mysql-vendor-extensions ()
-  (register-sql-extension :insert-ignore #'insert-ignore :kind :node
-                          :documentation "INSERT IGNORE")
-  (register-sql-extension :replace-into #'replace-into :kind :statement)
-  (register-sql-extension :on-duplicate-key-update #'on-duplicate-key-update :kind :node)
-  (register-sql-extension :inserted #'inserted :kind :node)
-  t)
-
-(register-mysql-vendor-extensions)
+(defun %row-alias-columns (dialect stmt)
+  "Column list for the row alias, or NIL for VALUES(col): MariaDB (no row alias),
+INSERT … SELECT (MySQL refuses one there), or no explicit column list."
+  (let ((clauses (statement-clauses stmt)))
+    (and (not (typep dialect 'mariadb-dialect))
+         (find-if (lambda (c) (typep c 'sql-query::values-clause)) clauses)
+         (let ((cols (find-if (lambda (c) (typep c 'sql-query::columns-clause)) clauses)))
+           (and cols (sql-query::columns-items cols))))))
