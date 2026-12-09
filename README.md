@@ -8,7 +8,7 @@
 | parameters | `?` |
 | strings | `'…'` with `'` doubled; a string with a backslash is sent as `_utf8mb4 X'…'` (same result with or without `NO_BACKSLASH_ESCAPES`) |
 | paging | `LIMIT n OFFSET m` (`OFFSET` alone → `LIMIT 18446744073709551615 OFFSET m`) |
-| upsert | `(on-duplicate-key-update (list :b (inserted :b)))` → `ON DUPLICATE KEY UPDATE b = VALUES(b)`; `insert-ignore`, `replace-into` |
+| upsert | `(on-duplicate-key-update (list :b (inserted :b)))` → MySQL: `VALUES (…) AS new ON DUPLICATE KEY UPDATE b = new.b` (row alias, 8.0.19+; `VALUES(b)` on INSERT … SELECT); MariaDB dialect: `VALUES(b)`. A MariaDB server gets the MariaDB dialect automatically (sql-backend-mysql 0.2.0); `insert-ignore`, `replace-into` |
 | generated ids | no `RETURNING` on MySQL (signals `sql-dialect-unsupported`): use `sql-backend-mysql:last-insert-id` or the INSERT result's `result-last-insert-id`. `mariadb-dialect` (`:mariadb`) emits `RETURNING` (MariaDB 10.5+, INSERT / DELETE) |
 | DDL | `:integer` INT, `:string` VARCHAR(255), `(:varchar n)`, `(:decimal p s)`, `:numeric` DECIMAL(65,30), `:boolean` BOOLEAN, `:double` DOUBLE, `:blob` LONGBLOB, `:timestamp` DATETIME(6), `:timestamptz` TIMESTAMP(6), `:time` TIME(6), `:json` JSON, `:uuid` CHAR(36); auto-increment PK → `INT AUTO_INCREMENT PRIMARY KEY` |
 | locks | `FOR UPDATE` / `FOR SHARE` [`OF` …] [`NOWAIT` / `SKIP LOCKED`] |

@@ -24,9 +24,17 @@
   (:documentation "VALUES(col): the value the INSERT tried to write."))
 
 (defun inserted (column)
-  "In ON DUPLICATE KEY UPDATE: the value the INSERT tried to write to COLUMN
-(VALUES(col); works on MySQL and MariaDB)."
+  "In ON DUPLICATE KEY UPDATE: the value the INSERT tried to write to COLUMN.
+MySQL: the row alias (`new`.`col`, 8.0.19+) for INSERT … VALUES, VALUES(col)
+for INSERT … SELECT. MariaDB: VALUES(col)."
   (make-instance 'inserted-value :column column))
+
+(defvar *insert-row-alias* "new"
+  "Row alias the MySQL dialect writes after INSERT … VALUES when the statement
+has ON DUPLICATE KEY UPDATE.")
+
+(defvar *row-alias-in-scope* nil
+  "Bound to the alias name while ON DUPLICATE KEY UPDATE is emitted under one.")
 
 (defun %assignment (a)
   (cond ((typep a 'binary-op) a)
@@ -53,9 +61,14 @@
 
 (defmethod emit-sql ((dialect mysql-dialect) (node inserted-value) stream ctx)
   (declare (ignore ctx))
-  (write-string "VALUES(" stream)
-  (emit-ident dialect (inserted-value-column node) stream)
-  (write-char #\) stream))
+  (cond (*row-alias-in-scope*
+         (emit-ident dialect *row-alias-in-scope* stream)
+         (write-char #\. stream)
+         (emit-ident dialect (inserted-value-column node) stream))
+        (t
+         (write-string "VALUES(" stream)
+         (emit-ident dialect (inserted-value-column node) stream)
+         (write-char #\) stream))))
 
 (defmethod emit-sql ((dialect mysql-dialect) (clause on-duplicate-key-update-clause) stream ctx)
   (write-string " ON DUPLICATE KEY UPDATE " stream)
@@ -68,7 +81,19 @@
 (defmethod emit-insert-extras ((dialect mysql-dialect) stmt stream ctx)
   (let ((odku (find-if (lambda (c) (typep c 'on-duplicate-key-update-clause))
                        (statement-clauses stmt))))
-    (when odku (emit-sql dialect odku stream ctx))))
+    (when odku
+      (if (%row-alias-p dialect stmt)
+          (let ((*row-alias-in-scope* *insert-row-alias*))
+            (write-string " AS " stream)
+            (emit-ident dialect *row-alias-in-scope* stream)
+            (emit-sql dialect odku stream ctx))
+          (emit-sql dialect odku stream ctx)))))
+
+(defun %row-alias-p (dialect stmt)
+  "Row alias: MySQL (not MariaDB), INSERT … VALUES only (MySQL refuses it on INSERT … SELECT)."
+  (and (not (typep dialect 'mariadb-dialect))
+       (find-if (lambda (c) (typep c 'sql-query::values-clause))
+                (statement-clauses stmt))))
 
 (defmethod emit-sql ((dialect mysql-dialect) (node sql-extension) stream ctx)
   "Fallback: other dialects' extension nodes are refused cleanly."

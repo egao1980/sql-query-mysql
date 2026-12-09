@@ -1,5 +1,5 @@
 (defsystem "sql-query-mysql"
-  :version "0.1.0"
+  :version "0.2.0"
   :description "sql-query dialect backend — MySQL / MariaDB"
   :author "egao1980"
   :license "MIT"
@@ -13,7 +13,7 @@
   :in-order-to ((test-op (test-op "sql-query-mysql/tests"))))
 
 (defsystem "sql-query-mysql/tests"
-  :depends-on ("sql-query-mysql" (:version "sql-backend-mysql" "0.1.0") "rove")
+  :depends-on ("sql-query-mysql" (:version "sql-backend-mysql" "0.2.0") "rove")
   :pathname "tests"
   :serial t
   :components ((:file "package")
