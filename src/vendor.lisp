@@ -82,9 +82,9 @@ has ON DUPLICATE KEY UPDATE.")
   "Column name inside the row alias: <alias>_<col>, so a bare column in the
 UPDATE list still means the table's column (equal names are ambiguous, MySQL 1052)."
   (format nil "~a_~a" *row-alias-in-scope*
-          (sql-query::ident-string (if (typep column 'column-ref)
-                                       (column-ref-name column)
-                                       column))))
+          (ident-string (if (typep column 'column-ref)
+                            (column-ref-name column)
+                            column))))
 
 (defmethod emit-insert-extras ((dialect mysql-dialect) stmt stream ctx)
   (let ((odku (find-if (lambda (c) (typep c 'on-duplicate-key-update-clause))
@@ -108,6 +108,6 @@ UPDATE list still means the table's column (equal names are ambiguous, MySQL 105
 INSERT … SELECT (MySQL refuses one there), or no explicit column list."
   (let ((clauses (statement-clauses stmt)))
     (and (not (typep dialect 'mariadb-dialect))
-         (find-if (lambda (c) (typep c 'sql-query::values-clause)) clauses)
-         (let ((cols (find-if (lambda (c) (typep c 'sql-query::columns-clause)) clauses)))
-           (and cols (sql-query::columns-items cols))))))
+         (find-if (lambda (c) (typep c 'values-clause)) clauses)
+         (let ((cols (find-if (lambda (c) (typep c 'columns-clause)) clauses)))
+           (and cols (columns-items cols))))))
