@@ -13,6 +13,10 @@ AUTO_INCREMENT, no RETURNING (read LAST_INSERT_ID()), ON DUPLICATE KEY UPDATE.")
 (defmethod dialect-param-style ((dialect mysql-dialect)) :question)
 (defmethod dialect-quote-char ((dialect mysql-dialect)) #\`)
 
+(defmethod dialect-combines-alter-actions-p ((dialect mysql-dialect))
+  "ALTER TABLE t ADD COLUMN a INT, ADD COLUMN b INT: one statement."
+  t)
+
 (defmethod emit-string-literal ((dialect mysql-dialect) string stream)
   "'…' with ' doubled. A string holding a backslash goes out as
 _utf8mb4 X'…', which reads the same with or without NO_BACKSLASH_ESCAPES."

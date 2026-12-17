@@ -3,7 +3,9 @@
 ;;; MySQL type / operator / function seeds.
 
 (defun %json-encode (value)
-  (if (stringp value) value (prin1-to-string value)))
+  "A string is JSON text already; anything else goes through json-protocol
+   (the application binds a backend), as in the PostgreSQL and SQLite dialects."
+  (if (stringp value) value (json-protocol:encode value)))
 
 (defun register-mysql-extensions (dialect)
   (register-sql-type :json dialect :sql "JSON" :encode #'%json-encode :decode #'identity)
